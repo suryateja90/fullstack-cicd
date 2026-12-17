@@ -25,6 +25,11 @@ jobs:
       - run: npx ng test --watch=false
       - run: npm run build
 
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frontend-dist
+          path: frontend/dist/frontend/browser
+
   backend:
     runs-on: ubuntu-latest
     defaults:
@@ -41,3 +46,21 @@ jobs:
 
       - run: pip install -r requirements.txt
       - run: pytest
+
+  deploy:
+    needs: [frontend, backend]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: frontend-dist
+          path: dist
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: us-east-1
+
+      - run: aws s3 sync dist s3://fullstack-cicd-suryateja90 --delete
